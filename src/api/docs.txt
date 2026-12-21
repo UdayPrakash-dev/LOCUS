@@ -1,0 +1,2 @@
+Instead of defining every endpoint inside main.py.
+FastAPI lets you organize related endpoints into separate modules using APIRouter.
