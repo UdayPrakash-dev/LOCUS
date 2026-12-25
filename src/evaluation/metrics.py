@@ -3,3 +3,16 @@ def reciprocal_rank(ranked_ids: list[str], qrels: dict[str, int], k: int) -> flo
         if doc_id in qrels:
             return 1 / position
     return 0
+
+
+def recall_at_k(ranked_ids: list[str], qrels: dict[str, int], k: int) -> float:
+    found = 0
+
+    for doc_id in ranked_ids[:k]:
+        if doc_id in qrels:
+            found += 1
+
+    if len(qrels) != 0:
+        return found / len(qrels)
+    else:
+        return 0
