@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.config import settings
 from src.services.opensearch import client
 from src.services.search import SearchResult, bm25_search
 
@@ -20,7 +21,7 @@ router = APIRouter()
 def search(request: SearchRequest) -> list[SearchResult]:
     return bm25_search(
         client=client,
-        index_name="test_docs",
+        index_name=settings.SEARCH_INDEX,
         query=request.query,
         top_k=request.top_k,
     )

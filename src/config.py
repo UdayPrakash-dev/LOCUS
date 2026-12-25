@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str
     POSTGRES_DB: str
     OPENSEARCH_URL: str
+    SEARCH_INDEX: str = "test_docs"
 
 
 settings = Settings()
