@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     POSTGRES_DB: str
     OPENSEARCH_URL: str
     SEARCH_INDEX: str = "test_docs"
+    UPLOAD_DIR: str = "data/uploads"
 
 
 settings = Settings()
