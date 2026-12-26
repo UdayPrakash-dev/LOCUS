@@ -15,7 +15,13 @@ def bm25_search(
         index=index_name,
         body={
             "size": top_k,
-            "query": {"multi_match": {"query": query, "fields": ["title^2", "body"]}},
+            "query": {
+                "multi_match": {
+                    "query": query,
+                    "fields": ["title^2", "body"],
+                    "tie_breaker": 0.5,
+                }
+            },
         },
     )
 
