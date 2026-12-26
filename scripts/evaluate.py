@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import os
+from datetime import date
 from pathlib import Path
 
 from opensearchpy import OpenSearch
@@ -11,6 +12,7 @@ from src.services.search import bm25_search
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 OPENSEARCH_URL = os.environ.get("OPENSEARCH_URL") or "http://localhost:9200"
+RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 
 def load_queries(path: Path) -> dict[str, str]:
@@ -84,6 +86,32 @@ def evaluate_all(
     return averages
 
 
+def save_results(
+    dataset: str, split: str, num_queries: int, metrics: dict[str, float]
+) -> Path:
+    "Save one evaluation run as JSON and return the file's path"
+    folder = RESULTS_DIR / "reports"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    file = folder / f"BM25_{dataset}_{split}.json"
+
+    today_str = date.today().strftime("%d-%m-%Y")
+
+    res = {
+        "method": "bm25",
+        "dataset": dataset,
+        "split": split,
+        "num_queries": num_queries,
+        "metrics": metrics,
+        "date": today_str,
+    }
+
+    with file.open("w", encoding="utf-8") as f:
+        json.dump(res, f, indent=2)
+
+    return file
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="choose dataset")
     parser.add_argument("--dataset", choices=["fiqa", "nfcorpus"], default="nfcorpus")
@@ -109,6 +137,9 @@ if __name__ == "__main__":
     # scores = evaluate_query(client, "nfcorpus", queries[query_id], qrels[query_id])
     # print(queries[query_id])
     # print(scores)
-    print(evaluate_all(client, args.dataset, queries, qrels))
+    results = evaluate_all(client, args.dataset, queries, qrels)
+    path_saved = save_results(args.dataset, args.split, len(qrels), results)
+    print(f"Results of the run are saved in {path_saved}")
+    print(results)
 
     client.close()
