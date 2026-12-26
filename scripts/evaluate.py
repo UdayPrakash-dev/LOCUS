@@ -55,6 +55,32 @@ def evaluate_query(
     }
 
 
+def evaluate_all(
+    client: OpenSearch,
+    index_name: str,
+    queries: dict[str, str],
+    qrels: dict[str, dict[str, int]],
+) -> dict[str, float]:
+    """Return the average of each metric over all queries that have answers"""
+    scores = []
+    # qrels format: {"query-id":{"corpus-id":score}}
+    # queries format: {"query-id":"text"}
+    for query_id, correct_docs in qrels.items():
+        result = evaluate_query(client, index_name, queries[query_id], correct_docs)
+        scores.append(result)
+
+    # scores is a list of dict which has {"ndcg","recall","mrr"}
+
+    averages = {}
+    for metric in scores[0]:
+        val = 0
+        for j in range(len(scores)):
+            val += scores[j][metric]
+        val = val / len(scores)
+        averages[metric] = val
+    return averages
+
+
 if __name__ == "__main__":
     queries = load_queries(DATA_DIR / "nfcorpus" / "queries.jsonl")
     qrels = load_qrels(DATA_DIR / "nfcorpus" / "qrels" / "test.tsv")
@@ -64,9 +90,10 @@ if __name__ == "__main__":
 
     client = OpenSearch(hosts=[OPENSEARCH_URL], timeout=30)
 
-    query_id = "PLAIN-2"
-    scores = evaluate_query(client, "nfcorpus", queries[query_id], qrels[query_id])
-    print(queries[query_id])
-    print(scores)
+    # query_id = "PLAIN-2"
+    # scores = evaluate_query(client, "nfcorpus", queries[query_id], qrels[query_id])
+    # print(queries[query_id])
+    # print(scores)
+    print(evaluate_all(client, "nfcorpus", queries, qrels))
 
     client.close()
