@@ -189,8 +189,8 @@ def create_index(client: OpenSearch, index_name: str) -> None:
             },
             "mappings": {
                 "properties": {
-                    "title": {"type": "text"},
-                    "body": {"type": "text"},
+                    "title": {"type": "text", "analyzer": "english"},
+                    "body": {"type": "text", "analyzer": "english"},
                 }
             },
         },

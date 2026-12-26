@@ -72,11 +72,14 @@ def evaluate_all(
     # scores is a list of dict which has {"ndcg","recall","mrr"}
 
     averages = {}
+    if not scores:
+        raise ValueError("No queries to evaluate")
     for metric in scores[0]:
         val = 0
         for j in range(len(scores)):
             val += scores[j][metric]
-        val = val / len(scores)
+        if len(scores) != 0:
+            val = val / len(scores)
         averages[metric] = val
     return averages
 
