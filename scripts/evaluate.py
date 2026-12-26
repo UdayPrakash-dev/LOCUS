@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import os
@@ -78,18 +79,29 @@ def evaluate_all(
         val = 0
         for j in range(len(scores)):
             val += scores[j][metric]
-        if len(scores) != 0:
-            val = val / len(scores)
+        val = val / len(scores)
         averages[metric] = val
     return averages
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="choose dataset")
+    parser.add_argument("--dataset", choices=["fiqa", "nfcorpus"], default="nfcorpus")
+    parser.add_argument("--split", choices=["train", "dev", "test"], default="dev")
+    args = parser.parse_args()
+
+    print(f"Selected Dataset is : {args.dataset}")
+    print(f"Selected split is : {args.split}")
+
+    return args
+
+
 if __name__ == "__main__":
-    queries = load_queries(DATA_DIR / "nfcorpus" / "queries.jsonl")
-    qrels = load_qrels(DATA_DIR / "nfcorpus" / "qrels" / "test.tsv")
+    args = parse_args()
+    queries = load_queries(DATA_DIR / args.dataset / "queries.jsonl")
+    qrels = load_qrels(DATA_DIR / args.dataset / "qrels" / f"{args.split}.tsv")
     print("queries:", len(queries))
     print("queries with answers", len(qrels))
-    print("PLAIN-2 answers:", len(qrels["PLAIN-2"]))
 
     client = OpenSearch(hosts=[OPENSEARCH_URL], timeout=30)
 
@@ -97,6 +109,6 @@ if __name__ == "__main__":
     # scores = evaluate_query(client, "nfcorpus", queries[query_id], qrels[query_id])
     # print(queries[query_id])
     # print(scores)
-    print(evaluate_all(client, "nfcorpus", queries, qrels))
+    print(evaluate_all(client, args.dataset, queries, qrels))
 
     client.close()
