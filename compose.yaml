@@ -42,6 +42,8 @@ services:
         build: .
         ports:
             - "127.0.0.1:8000:8000"
+        volumes: # bind mount volume
+            - ./data/uploads:/app/data/uploads
         environment:
             POSTGRES_HOST: postgres
             POSTGRES_PORT: 5432

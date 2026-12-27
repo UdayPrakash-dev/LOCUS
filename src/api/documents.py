@@ -1,4 +1,3 @@
-from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile
@@ -16,8 +15,6 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
 def validate_upload(file: UploadFile) -> str:
     """Return the file type, or raise an HTTP error if the file isn't allowed."""
-    # if file is None:
-    #     raise HTTPException(status_code=415, detail="Not a file")
     file_type: str = Path(file.filename).suffix.lower().lstrip(".")
     if file_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=415, detail="File Type isnt supported")

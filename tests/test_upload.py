@@ -24,6 +24,7 @@ def test_fake_pdf_is_rejected():
 def test_large_file_is_rejected(monkeypatch):
     monkeypatch.setattr("src.api.documents.MAX_UPLOAD_BYTES", 10)
     # upload a .pdf with more than 10 bytes, and check for 413
+    assert upload("big.pdf", b"%PDF-1.4 more than ten bytes").status_code == 413
 
 
 def test_good_files_pass_and_stay_complete():
