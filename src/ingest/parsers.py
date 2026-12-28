@@ -12,6 +12,10 @@ class Section:
     text: str
 
 
+# Normal text extraction, plus joining words split by a hyphen at a line end.
+PDF_FLAGS = pymupdf.TEXTFLAGS_TEXT | pymupdf.TEXT_DEHYPHENATE
+
+
 def parse_pdf(path: Path) -> list[Section]:
     """Return one section per page that has text"""
     sections = []
@@ -34,10 +38,13 @@ def parse_markdown(path: Path) -> list[Section]:
     sections = []
     title = None
     collected = []
+    in_code = False
 
     # for md files use read_text function directly
     for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("#"):
+        if line.startswith("```"):
+            in_code = not in_code
+        if line.startswith("#") and not in_code:
             # A new heading starts, so save the section we just finished.
             text = "\n".join(collected).strip()
             if text:
