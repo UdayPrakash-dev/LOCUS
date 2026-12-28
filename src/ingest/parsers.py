@@ -22,7 +22,7 @@ def parse_pdf(path: Path) -> list[Section]:
 
     with pymupdf.open(path) as pdf:
         for page_no, page in enumerate(pdf, start=1):
-            contents = page.get_text().strip()
+            contents = page.get_text(flags=PDF_FLAGS).strip()
             if contents:
                 # save contents with exact page no and text
                 section = Section(title=f"Page {page_no}", text=contents)
