@@ -25,3 +25,31 @@ def parse_pdf(path: Path) -> list[Section]:
     if not sections:
         raise ValueError("No extractable text")
     return sections
+
+
+def parse_markdown(path: Path) -> list[Section]:
+    """Return one section per heading that has text under it"""
+    sections = []
+    title = None
+    collected = []
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            # A new heading starts, so save the section we just finished.
+            text = "\n".join(collected).strip()
+            if text:
+                sections.append(Section(title=title, text=text))
+            title = line.lstrip("#").strip()
+            collected = []
+        else:
+            collected.append(line)
+
+    # important edge case;
+    # No heading comes after the last section, so save it here.
+    text = "\n".join(collected).strip()
+    if text:
+        sections.append(Section(title=title, text=text))
+
+    if not sections:
+        raise ValueError("No extractable text")
+    return sections

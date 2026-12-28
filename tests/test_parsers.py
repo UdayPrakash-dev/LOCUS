@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from src.ingest.parsers import parse_pdf
+from src.ingest.parsers import parse_markdown, parse_pdf
 
 
 def make_pdf(path, pages: list[str]):
@@ -32,3 +32,20 @@ def test_blank_page_keeps_real_page_numbers(tmp_path):
     assert len(sections) == 2
     assert sections[1].title == "Page 3"
     assert sections[1].text == "Goodbye"
+
+
+def test_markdown_is_split_by_headings(tmp_path):
+    path = tmp_path / "a.md"
+    path.write_text("Intro\n# Setup\nInstall Docker.\n## Testing\nRun pytest.")
+    sections = parse_markdown(path)
+    assert len(sections) == 3
+    assert sections[0].title is None
+    assert sections[2].title == "Testing"
+    assert sections[2].text == "Run pytest."
+
+
+def test_empty_markdown_is_an_error(tmp_path):
+    path = tmp_path / "a.md"
+    path.write_text("# Title")
+    with pytest.raises(ValueError):
+        parse_markdown(path)
