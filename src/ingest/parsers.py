@@ -20,8 +20,10 @@ def parse_pdf(path: Path) -> list[Section]:
         for page_no, page in enumerate(pdf, start=1):
             contents = page.get_text().strip()
             if contents:
+                # save contents with exact page no and text
                 section = Section(title=f"Page {page_no}", text=contents)
                 sections.append(section)
+    # if nothing is there
     if not sections:
         raise ValueError("No extractable text")
     return sections
@@ -33,6 +35,7 @@ def parse_markdown(path: Path) -> list[Section]:
     title = None
     collected = []
 
+    # for md files use read_text function directly
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("#"):
             # A new heading starts, so save the section we just finished.
@@ -50,6 +53,7 @@ def parse_markdown(path: Path) -> list[Section]:
     if text:
         sections.append(Section(title=title, text=text))
 
+    # if nothing is there
     if not sections:
         raise ValueError("No extractable text")
     return sections
