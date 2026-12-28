@@ -24,3 +24,11 @@ def test_pdf_without_text_is_an_error(tmp_path):
     path = make_pdf(tmp_path / "scan.pdf", [""])
     with pytest.raises(ValueError):
         parse_pdf(path)
+
+
+def test_blank_page_keeps_real_page_numbers(tmp_path):
+    path = make_pdf(tmp_path / "a.pdf", ["Hello", "", "Goodbye"])
+    sections = parse_pdf(path)
+    assert len(sections) == 2
+    assert sections[1].title == "Page 3"
+    assert sections[1].text == "Goodbye"
