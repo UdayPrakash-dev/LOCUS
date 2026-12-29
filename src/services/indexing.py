@@ -1,0 +1,50 @@
+from opensearchpy import OpenSearch, helpers
+
+from src.database.models import Chunk
+
+
+def create_chunk_index(client: OpenSearch, index_name: str) -> None:
+    """Create the chunk index if it doesn't exist."""
+    if client.indices.exists(index=index_name):
+        return
+
+    client.indices.create(
+        index=index_name,
+        body={
+            "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+            "mappings": {
+                "properties": {
+                    "title": {"type": "text", "analyzer": "english"},
+                    "body": {"type": "text", "analyzer": "english"},
+                    "doc_id": {"type": "integer"},
+                    "doc_version": {"type": "integer"},
+                }
+            },
+        },
+    )
+
+
+def index_chunks(
+    client: OpenSearch, index_name: str, doc_title: str, chunks: list[Chunk]
+) -> None:
+    """Add a document's chunks to OpenSearch. Raises if any chunk fails."""
+    actions = []
+    for chunk in chunks:
+        # The section goes in the title so that section names are searchable.
+        if chunk.section:
+            title = f"{doc_title} - {chunk.section}"
+        else:
+            title = doc_title
+        actions.append(
+            {
+                "_index": index_name,
+                "_id": chunk.id,  # same ID as in Postgres, so repeats replace
+                "_source": {
+                    "title": title,
+                    "body": chunk.text,
+                    "doc_id": chunk.doc_id,
+                    "doc_version": chunk.doc_version,
+                },
+            }
+        )
+    helpers.bulk(client, actions)
