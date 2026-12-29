@@ -17,6 +17,6 @@ def claim_job(session: Session) -> IndexJob | None:
 
     if job is None:
         return None
-    job.status = "Running"
+    job.status = "running"
     job.attempts += 1
     return job

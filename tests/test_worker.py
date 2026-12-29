@@ -25,7 +25,7 @@ def two_jobs():
 def test_claimed_job_is_running(two_jobs):
     with SessionLocal() as session:
         job = claim_job(session)
-        assert job.status == "Running"
+        assert job.status == "running"
         assert job.attempts == 1
         session.rollback()
 
