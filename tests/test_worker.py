@@ -1,10 +1,10 @@
 import pytest
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 from src.database.connection import SessionLocal
-from src.database.models import Document, IndexJob
+from src.database.models import Chunk, Document, IndexJob
 from src.services.documents import create_document
-from src.worker import claim_job
+from src.worker import claim_job, parse_file, process_job
 
 
 @pytest.fixture
@@ -44,3 +44,37 @@ def test_no_pending_jobs_gives_none():
         session.execute(update(IndexJob).values(status="done"))
         assert claim_job(session) is None
         session.rollback()  # puts the real statuses back
+
+
+def saved_chunks(session, doc_id: int) -> list[Chunk]:
+    query = select(Chunk).where(Chunk.doc_id == doc_id).order_by(Chunk.position)
+    return list(session.scalars(query))
+
+
+def test_process_job_saves_chunks(tmp_path):
+    path = tmp_path / "a.md"
+    path.write_text("# Setup\nInstall Docker.\n# Testing\nRun pytest.")
+    with SessionLocal() as session:
+        job = create_document(session, "a.md", str(path), "md")
+        process_job(session, job)
+        chunks = saved_chunks(session, job.doc_id)
+        assert [c.id for c in chunks] == [f"{job.doc_id}:1:0", f"{job.doc_id}:1:1"]
+        assert [c.section for c in chunks] == ["Setup", "Testing"]
+        assert chunks[0].text == "Install Docker."
+        session.rollback()
+
+
+def test_processing_twice_gives_no_duplicates(tmp_path):
+    path = tmp_path / "a.md"
+    path.write_text("# Setup\nInstall Docker.\n# Testing\nRun pytest.")
+    with SessionLocal() as session:
+        job = create_document(session, "a.md", str(path), "md")
+        process_job(session, job)
+        process_job(session, job)
+        assert len(saved_chunks(session, job.doc_id)) == 2
+        session.rollback()
+
+
+def test_unknown_file_type_is_an_error(tmp_path):
+    with pytest.raises(ValueError):
+        parse_file(tmp_path / "a.docx", "docx")
