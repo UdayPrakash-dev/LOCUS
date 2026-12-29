@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     OPENSEARCH_URL: str
     SEARCH_INDEX: str = "test_docs"
     UPLOAD_DIR: str = "data/uploads"
+    CHUNK_INDEX: str = "chunks"
 
 
 settings = Settings()

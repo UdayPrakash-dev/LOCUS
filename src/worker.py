@@ -1,11 +1,16 @@
+import time
 from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from src.config import settings
+from src.database.connection import SessionLocal
 from src.database.models import Chunk, Document, IndexJob
 from src.ingest.chunker import chunk_sections
 from src.ingest.parsers import Section, parse_markdown, parse_pdf
+from src.services.indexing import create_chunk_index, index_chunks
+from src.services.opensearch import client
 
 
 def claim_job(session: Session) -> IndexJob | None:
@@ -67,3 +72,34 @@ def process_job(session: Session, job: IndexJob) -> list[Chunk]:
     session.add_all(new_chunks)
     session.flush()
     return new_chunks
+
+
+def run_once() -> bool:
+    "Process one pending job. Return False if there was None."
+    with SessionLocal() as session:
+        job = claim_job(session)
+        if not job:
+            return False
+        session.commit()
+        # put in postgres first
+        chunks = process_job(session, job)
+        doc = session.get(Document, job.doc_id)
+        # now in opensearch
+        index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
+        # done in both postgres and opensearch, now change job status to done, and doc status to indexed
+        job.status = "done"
+        doc.status = "indexed"
+        session.commit()
+        return True
+
+
+def main() -> None:
+    create_chunk_index(client, settings.CHUNK_INDEX)
+    print("Worker Started")
+    while True:
+        if not run_once():
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()
