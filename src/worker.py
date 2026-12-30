@@ -1,9 +1,10 @@
 import time
+from datetime import timedelta
 from pathlib import Path
 
 from opensearchpy.exceptions import ConnectionError as OpenSearchDown
 from opensearchpy.helpers import BulkIndexError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.config import settings
@@ -30,6 +31,7 @@ def claim_job(session: Session) -> IndexJob | None:
         return None
     job.status = "running"
     job.attempts += 1
+    job.claimed_at = func.now()
     return job
 
 
@@ -103,6 +105,32 @@ def handle_failure(session: Session, job: IndexJob, error: Exception) -> None:
         session.commit()
 
 
+JOB_TIMEOUT = timedelta(minutes=10)
+
+
+def recover_stuck_jobs(session: Session) -> None:
+    """Retry or fail jobs whose worker died. The caller commits."""
+    query = (
+        select(IndexJob)
+        .where(IndexJob.status == "running")
+        .where(
+            or_(
+                IndexJob.claimed_at.is_(None),
+                IndexJob.claimed_at < func.now() - JOB_TIMEOUT,
+            )
+        )
+        .with_for_update(skip_locked=True)
+    )
+    for job in session.scalars(query):
+        job.last_error = "The worker before stopped before finishing"
+        if job.attempts < MAX_ATTEMPTS:
+            job.status = "pending"
+        else:
+            job.status = "failed"
+            document = session.get(Document, job.doc_id)
+            document.status = "failed"
+
+
 def run_once() -> bool:
     "Process one pending job. Return False if there was None."
     with SessionLocal() as session:
@@ -130,6 +158,8 @@ def main() -> None:
     print("Worker Started")
     while True:
         if not run_once():
+            with SessionLocal.begin() as session:
+                recover_stuck_jobs(session)
             time.sleep(1)
 
 

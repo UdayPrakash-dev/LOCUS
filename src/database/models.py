@@ -1,4 +1,6 @@
-from sqlalchemy import ForeignKey
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -50,3 +52,4 @@ class IndexJob(Base):
     )  # pending, running, done or failed
     attempts: Mapped[int] = mapped_column(default=0)
     last_error: Mapped[str | None]
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
