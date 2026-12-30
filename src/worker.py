@@ -1,6 +1,8 @@
 import time
 from pathlib import Path
 
+from opensearchpy.exceptions import ConnectionError as OpenSearchDown
+from opensearchpy.helpers import BulkIndexError
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -74,6 +76,33 @@ def process_job(session: Session, job: IndexJob) -> list[Chunk]:
     return new_chunks
 
 
+MAX_ATTEMPTS = 3
+RETRY_WAIT_SECONDS = 10
+TEMPORARY_ERRORS = (OpenSearchDown, BulkIndexError)
+
+
+def handle_failure(session: Session, job: IndexJob, error: Exception) -> None:
+    """Retry a temporary error within attempt no of times, or mark the job and its document status as failed"""
+    # first undo half finished work, and set the erroe message
+    session.rollback()
+    err_msg = str(error)
+    job.last_error = err_msg
+
+    # check whether it is temporary error or permanent one, if temporary try after some time.
+    if isinstance(error, TEMPORARY_ERRORS) and job.attempts < MAX_ATTEMPTS:
+        job.status = "pending"
+        session.commit()
+        time.sleep(RETRY_WAIT_SECONDS)
+    else:
+        job.status = "failed"
+        document = session.get(Document, job.doc_id)
+        document.status = "failed"
+        # Here I forgot to commit,
+        # so it was raising various problems,
+        # so always commit after so that you can see changes to reflect in db
+        session.commit()
+
+
 def run_once() -> bool:
     "Process one pending job. Return False if there was None."
     with SessionLocal() as session:
@@ -81,15 +110,18 @@ def run_once() -> bool:
         if not job:
             return False
         session.commit()
-        # put in postgres first
-        chunks = process_job(session, job)
-        doc = session.get(Document, job.doc_id)
-        # now in opensearch
-        index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
-        # done in both postgres and opensearch, now change job status to done, and doc status to indexed
-        job.status = "done"
-        doc.status = "indexed"
-        session.commit()
+        try:
+            # put in postgres first
+            chunks = process_job(session, job)
+            doc = session.get(Document, job.doc_id)
+            # now in opensearch
+            index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
+            # done in both postgres and opensearch, now change job status to done, and doc status to indexed
+            job.status = "done"
+            doc.status = "indexed"
+            session.commit()
+        except Exception as error:
+            handle_failure(session, job, error)
         return True
 
 

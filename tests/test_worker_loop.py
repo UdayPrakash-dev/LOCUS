@@ -1,5 +1,6 @@
 import pytest
-from sqlalchemy import delete
+from opensearchpy.exceptions import ConnectionError as OpenSearchDown
+from sqlalchemy import delete, select
 
 from src import worker
 from src.config import settings
@@ -53,3 +54,45 @@ def test_uploaded_file_becomes_searchable(pending_job):
 def test_no_job_returns_false(monkeypatch):
     monkeypatch.setattr(worker, "claim_job", lambda session: None)
     assert worker.run_once() is False
+
+
+def get_status(job_id: int, doc_id: int) -> tuple[str, str]:
+    with SessionLocal() as session:
+        job, doc = session.get(IndexJob, job_id), session.get(Document, doc_id)
+        return job.status, doc.status
+
+
+def opensearch_is_down(*args):
+    raise OpenSearchDown("N/A", "connection refused", Exception("refused"))
+
+
+def test_missing_file_fails_with_a_reason(pending_job, tmp_path):
+    job_id, doc_id = pending_job
+    (tmp_path / "guide.md").unlink()
+
+    assert worker.run_once() is True  # the worker survives
+    assert get_status(job_id, doc_id) == ("failed", "failed")
+    with SessionLocal() as session:
+        assert "No such file" in session.get(IndexJob, job_id).last_error
+
+
+def test_temporary_error_is_retried(pending_job, monkeypatch):
+    job_id, doc_id = pending_job
+    monkeypatch.setattr(worker, "index_chunks", opensearch_is_down)
+    monkeypatch.setattr(worker, "RETRY_WAIT_SECONDS", 0)
+
+    worker.run_once()
+    assert get_status(job_id, doc_id) == ("pending", "pending")
+    with SessionLocal() as session:  # the half-finished work was undone
+        query = select(Chunk).where(Chunk.doc_id == doc_id)
+        assert session.scalars(query).all() == []
+
+
+def test_gives_up_after_the_last_attempt(pending_job, monkeypatch):
+    job_id, doc_id = pending_job
+    monkeypatch.setattr(worker, "index_chunks", opensearch_is_down)
+    with SessionLocal.begin() as session:
+        session.get(IndexJob, job_id).attempts = worker.MAX_ATTEMPTS
+
+    worker.run_once()
+    assert get_status(job_id, doc_id) == ("failed", "failed")
