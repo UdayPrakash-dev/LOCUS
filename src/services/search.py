@@ -5,6 +5,7 @@ from pydantic import BaseModel
 class SearchResult(BaseModel):
     id: str
     title: str
+    text: str
     score: float
 
 
@@ -28,6 +29,11 @@ def bm25_search(
     hits = response["hits"]["hits"]
 
     return [
-        SearchResult(id=hit["_id"], title=hit["_source"]["title"], score=hit["_score"])
+        SearchResult(
+            id=hit["_id"],
+            title=hit["_source"]["title"],
+            text=hit["_source"]["body"],
+            score=hit["_score"],
+        )
         for hit in hits
     ]

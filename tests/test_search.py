@@ -22,6 +22,7 @@ def test_distillation_search_returns_doc_01(test_client: TestClient):
 
     results = response.json()
     assert results[0]["id"] == "doc-01"
+    assert "distillation" in results[0]["text"]
 
 
 def test_search_with_no_matches_return_empty_list(test_client: TestClient):
