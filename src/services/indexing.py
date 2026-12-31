@@ -63,3 +63,18 @@ def delete_chunks(
     client.delete_by_query(
         index=index_name, body={"query": query}, params={"refresh": "true"}
     )
+
+
+def switch_index(client: OpenSearch, name: str, new_index: str) -> None:
+    """Make `name` point to new_index, and remove the index it used before."""
+    if client.indices.exists_alias(name=name):
+        old_indexes = list(client.indices.get_alias(name=name))
+    elif client.indices.exists(index=name):
+        old_indexes = [name]  # a normal index, from before the first rebuild
+    else:
+        old_indexes = []
+
+    # One request, so there is no moment when `name` points to nothing.
+    actions = [{"remove_index": {"index": index}} for index in old_indexes]
+    actions.append({"add": {"index": new_index, "alias": name}})
+    client.indices.update_aliases(body={"actions": actions})

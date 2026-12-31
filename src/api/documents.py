@@ -67,5 +67,5 @@ def replace_document(doc_id: int, file: UploadFile) -> dict[str, int]:
         job = update_document(session, doc_id, file.filename, str(file_path), file_type)
         if job is None:
             file_path.unlink()
-            raise HTTPException(404, detail="Job not found")
+            raise HTTPException(404, detail="Document not found")
         return {"document_id": doc_id, "job_id": job.id}
