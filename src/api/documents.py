@@ -4,9 +4,13 @@ from fastapi import APIRouter, HTTPException, UploadFile
 
 from src.config import settings
 from src.database.connection import SessionLocal
-from src.database.models import Document
-from src.services.documents import create_document, delete_document, update_document
-from src.services.storage import save_upload
+from src.services.documents import (
+    create_document,
+    delete_document,
+    find_duplicate,
+    update_document,
+)
+from src.services.storage import hash_file, save_upload
 
 router = APIRouter()
 
@@ -34,12 +38,18 @@ def validate_upload(file: UploadFile) -> str:
 def upload_document(file: UploadFile) -> dict[str, int]:
     """Save an uploaded file and queue it for indexing."""
     file_type = validate_upload(file)
+    content_hash = hash_file(file.file)
+    reject_duplicate(content_hash)
     file_path = save_upload(
         file.file, file_type=file_type, upload_dir=Path(settings.UPLOAD_DIR)
     )
     with SessionLocal.begin() as session:
         job = create_document(
-            session, title=file.filename, file_path=str(file_path), file_type=file_type
+            session,
+            title=file.filename,
+            file_path=str(file_path),
+            file_type=file_type,
+            content_hash=content_hash,
         )
         doc_id = job.doc_id
         job_id = job.id
@@ -60,12 +70,26 @@ def remove_document(doc_id: int) -> dict[str, int]:
 def replace_document(doc_id: int, file: UploadFile) -> dict[str, int]:
     """Save a new version of a document and queue it for indexing."""
     file_type = validate_upload(file)
+    content_hash = hash_file(file.file)
+    reject_duplicate(content_hash)
     file_path = save_upload(
         file.file, file_type=file_type, upload_dir=Path(settings.UPLOAD_DIR)
     )
     with SessionLocal.begin() as session:
-        job = update_document(session, doc_id, file.filename, str(file_path), file_type)
+        job = update_document(
+            session, doc_id, file.filename, str(file_path), file_type, content_hash
+        )
         if job is None:
             file_path.unlink()
             raise HTTPException(404, detail="Document not found")
         return {"document_id": doc_id, "job_id": job.id}
+
+
+def reject_duplicate(content_hash: str) -> None:
+    """Raise a 409 if this file is already stored"""
+    with SessionLocal() as session:
+        doc = find_duplicate(session, content_hash)
+        if doc is not None:
+            raise HTTPException(
+                409, detail=f"This file is already uploaded document : {doc.id}"
+            )

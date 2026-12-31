@@ -1,3 +1,4 @@
+import hashlib
 import shutil
 from pathlib import Path
 from typing import BinaryIO
@@ -11,3 +12,10 @@ def save_upload(file: BinaryIO, file_type: str, upload_dir: Path) -> Path:
     with open(new_file, "wb") as target:
         shutil.copyfileobj(file, target)
     return new_file
+
+
+def hash_file(file: BinaryIO) -> str:
+    """Return a fingerprint of the file's content"""
+    digest = hashlib.file_digest(file, "sha-256").hexdigest()
+    file.seek(0)  # go back to the start, so the file can still be saved
+    return digest

@@ -22,6 +22,7 @@ class Document(Base):
     deleted: Mapped[bool] = mapped_column(
         default=False
     )  # marks a document as deleted, soft delete
+    content_hash: Mapped[str | None] = mapped_column(index=True)
 
 
 class Chunk(Base):
