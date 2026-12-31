@@ -48,3 +48,14 @@ def index_chunks(
             }
         )
     helpers.bulk(client, actions)
+
+
+def delete_chunks(client: OpenSearch, index_name: str, doc_id: int) -> None:
+    """Remove all of a document's chunks from OpenSearch."""
+    # Chunks added in the last second are only visible after a refresh.
+    client.indices.refresh(index=index_name)
+    client.delete_by_query(
+        index=index_name,
+        body={"query": {"term": {"doc_id": doc_id}}},
+        params={"refresh": "true"},
+    )

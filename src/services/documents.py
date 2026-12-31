@@ -17,3 +17,16 @@ def create_document(
     session.add(job)
     session.flush()
     return job
+
+
+def delete_document(session: Session, doc_id: int) -> IndexJob | None:
+    """Mark a document as deleted and add a job. None if it doesn't exist."""
+    # Get the doc, if its None / already deleted, return None
+    doc = session.get(Document, doc_id)
+    if doc is None or doc.deleted == True:
+        return None
+    doc.deleted = True
+    job = IndexJob(doc_id=doc.id, doc_version=doc.version)
+    session.add(job)
+    session.flush()
+    return job

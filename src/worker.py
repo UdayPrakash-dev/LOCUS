@@ -12,7 +12,7 @@ from src.database.connection import SessionLocal
 from src.database.models import Chunk, Document, IndexJob
 from src.ingest.chunker import chunk_sections
 from src.ingest.parsers import Section, parse_markdown, parse_pdf
-from src.services.indexing import create_chunk_index, index_chunks
+from src.services.indexing import create_chunk_index, delete_chunks, index_chunks
 from src.services.opensearch import client
 
 
@@ -139,14 +139,25 @@ def run_once() -> bool:
             return False
         session.commit()
         try:
-            # put in postgres first
-            chunks = process_job(session, job)
             doc = session.get(Document, job.doc_id)
-            # now in opensearch
-            index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
-            # done in both postgres and opensearch, now change job status to done, and doc status to indexed
+            # if the job was to delete the doc
+            if doc.deleted == True:
+                # deleting chunk rows in postgres
+                session.execute(delete(Chunk).where(Chunk.doc_id == doc.id))
+                # delete in opensearch also
+                delete_chunks(client, settings.CHUNK_INDEX, doc.id)
+                doc.status = "deleted"
+            else:
+                # if the job was to upload the chunks into postgres and opensearch
+                # put in postgres first
+                chunks = process_job(session, job)
+
+                # now in opensearch
+                index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
+                # done in both postgres and opensearch, now change job status to done, and doc status to indexed
+                doc.status = "indexed"
+
             job.status = "done"
-            doc.status = "indexed"
             job.last_error = None
             session.commit()
         except Exception as error:
