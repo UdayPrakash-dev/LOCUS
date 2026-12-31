@@ -30,3 +30,25 @@ def delete_document(session: Session, doc_id: int) -> IndexJob | None:
     session.add(job)
     session.flush()
     return job
+
+
+def update_document(
+    session: Session, doc_id: int, title: str, file_path: str, file_type: str
+) -> IndexJob | None:
+    """Give a document a new file and version, and add a job. None if not found."""
+    doc = session.get(Document, doc_id, with_for_update=True)
+    # with_for_update locks the row, without this , two PUTs at the same moment could both read version 1 and save version 2
+    if doc is None or doc.deleted:
+        return None
+    doc.title = title
+    doc.file_path = file_path
+    doc.file_type = file_type
+    doc.version += 1
+    doc.status = "pending"
+    job = IndexJob(
+        doc_id=doc.id,
+        doc_version=doc.version,
+    )
+    session.add(job)
+    session.flush()
+    return job

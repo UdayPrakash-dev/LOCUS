@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException, UploadFile
 
 from src.config import settings
 from src.database.connection import SessionLocal
-from src.services.documents import create_document, delete_document
+from src.database.models import Document
+from src.services.documents import create_document, delete_document, update_document
 from src.services.storage import save_upload
 
 router = APIRouter()
@@ -52,4 +53,19 @@ def remove_document(doc_id: int) -> dict[str, int]:
         job = delete_document(session, doc_id)
         if job is None:
             raise HTTPException(404, detail="File Not Found/Already Deleted")
+        return {"document_id": doc_id, "job_id": job.id}
+
+
+@router.put("/documents/{doc_id}", status_code=202)
+def replace_document(doc_id: int, file: UploadFile) -> dict[str, int]:
+    """Save a new version of a document and queue it for indexing."""
+    file_type = validate_upload(file)
+    file_path = save_upload(
+        file.file, file_type=file_type, upload_dir=Path(settings.UPLOAD_DIR)
+    )
+    with SessionLocal.begin() as session:
+        job = update_document(session, doc_id, file.filename, str(file_path), file_type)
+        if job is None:
+            file_path.unlink()
+            raise HTTPException(404, detail="Job not found")
         return {"document_id": doc_id, "job_id": job.id}

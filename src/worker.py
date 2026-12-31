@@ -154,6 +154,10 @@ def run_once() -> bool:
 
                 # now in opensearch
                 index_chunks(client, settings.CHUNK_INDEX, doc.title, chunks)
+                # remove the chunks of older versions from opensearch
+                delete_chunks(
+                    client, settings.CHUNK_INDEX, doc.id, keep_version=doc.version
+                )
                 # done in both postgres and opensearch, now change job status to done, and doc status to indexed
                 doc.status = "indexed"
 
