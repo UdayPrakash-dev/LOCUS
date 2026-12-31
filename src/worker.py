@@ -122,7 +122,7 @@ def recover_stuck_jobs(session: Session) -> None:
         .with_for_update(skip_locked=True)
     )
     for job in session.scalars(query):
-        job.last_error = "The worker before stopped before finishing"
+        job.last_error = "The worker stopped before finishing"
         if job.attempts < MAX_ATTEMPTS:
             job.status = "pending"
         else:
@@ -147,6 +147,7 @@ def run_once() -> bool:
             # done in both postgres and opensearch, now change job status to done, and doc status to indexed
             job.status = "done"
             doc.status = "indexed"
+            job.last_error = None
             session.commit()
         except Exception as error:
             handle_failure(session, job, error)
